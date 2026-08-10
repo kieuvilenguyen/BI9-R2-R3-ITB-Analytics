@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you reference or build upon this work, please cite it as below."
+type: software
+title: "Corporate BI & Growth Simulation — ITB Business Intelligence Analytics"
+abstract: >
+  End-to-end business intelligence project covering ETL pipeline engineering,
+  diagnostic analytics (funnel analysis, cohort retention, RFM segmentation),
+  Star Schema data warehouse modeling, and strategic financial simulations
+  (Break-Even Point & scenario planning) for a Vietnamese multi-channel
+  commercial distributor. Produced for the BI9 Competition (Rounds 2 & 3).
+authors:
+  - family-names: "Le Nguyen"
+    given-names: "Kieu Vi"
+    alias: "kieuvilenguyen"
+    orcid: ""
+repository-code: "https://github.com/kieuvilenguyen/corporate-bi-growth-simulation"
+url: "https://github.com/kieuvilenguyen/corporate-bi-growth-simulation"
+license: MIT
+date-released: "2025-01-01"
+keywords:
+  - business-intelligence
+  - data-analytics
+  - etl-pipeline
+  - star-schema
+  - cohort-analysis
+  - rfm-segmentation
+  - financial-simulation
+  - python
+  - pandas
+  - power-bi
+  - data-warehouse

@@ -1,6 +1,9 @@
 # Data Dictionary — ITB Business Intelligence Project
 
-This document defines the schema of all datasets used in the ITB BI pipeline: raw source tables ingested in Notebook 1 and the processed Star Schema tables produced in Notebook 3.
+This document defines the schema for all datasets in the ITB BI pipeline, organized in two tiers:
+
+- **Tier 1 — Raw Source Datasets:** ingested by [`01_etl_data_pipeline.ipynb`](notebooks/01_etl_data_pipeline.ipynb)
+- **Tier 2 — Processed Star Schema:** produced by [`03_star_schema_data_modeling.ipynb`](notebooks/03_star_schema_data_modeling.ipynb) and exported to `data/processed/`
 
 ---
 
@@ -8,10 +11,10 @@ This document defines the schema of all datasets used in the ITB BI pipeline: ra
 
 ### 1.1. Transaction Records (`dim_order`)
 
-**Primary Key:** `order_id` | **Source:** 5 partitioned CSV files (`dim_order_part_1.csv` … `dim_order_part_5.csv`)
+**Primary Key:** `order_id` | **Source:** 5 partitioned CSV files (`dim_order_part_1.csv` … `dim_order_part_5.csv`) | **Volume:** 2,107,643 rows
 
 | Column | Type | Nullable | Description |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :---: | :--- |
 | `order_id` | Int64 | No | Unique transaction identifier. |
 | `customer_id` | Int64 | No | Foreign reference to customer record. |
 | `order_date` | String | No | Transaction date (YYYY-MM-DD). |
@@ -29,10 +32,10 @@ This document defines the schema of all datasets used in the ITB BI pipeline: ra
 
 ### 1.2. Customer Master (`dim_customer`)
 
-**Primary Key:** `customer_id`
+**Primary Key:** `customer_id` | **Volume:** pre-join with transaction records
 
 | Column | Type | Nullable | Description |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :---: | :--- |
 | `customer_key` | Int64 | No | Legacy surrogate key from source system. |
 | `customer_id` | Int64 | No | Unique customer business identifier. |
 | `name_full` | String | No | Anonymized full name. |
@@ -52,7 +55,7 @@ This document defines the schema of all datasets used in the ITB BI pipeline: ra
 **Primary Key:** None (product-level duplicates per store exist in source)
 
 | Column | Type | Nullable | Description |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :---: | :--- |
 | `store_codes` | Float64 | Yes | Store identifier (includes online placeholders). |
 | `sales_channel` | String | No | Channel classification (legacy hybrid value `stores/premium` present). |
 | `product_profile` | String | Yes | Product profile distributed at the store. |
@@ -66,7 +69,7 @@ This document defines the schema of all datasets used in the ITB BI pipeline: ra
 **Primary Key:** `product_code`
 
 | Column | Type | Nullable | Description |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :---: | :--- |
 | `category_product_code` | String | No | Product category system code. |
 | `product_profile` | String | No | Product line: `product_A`, `product_B`, `product_C`. |
 | `goods_category` | String | No | Product sub-category description. |
@@ -76,18 +79,35 @@ This document defines the schema of all datasets used in the ITB BI pipeline: ra
 
 ## 2. Processed Star Schema (Data Warehouse)
 
-Output of Notebook 3. Optimized for BI tool ingestion (Power BI / Tableau).
+Output of Notebook 3. Normalized and optimized for BI tool ingestion (Power BI / Tableau). All surrogate keys replace natural business keys throughout the schema.
+
+```
+             [dim_customer]        [dim_product]
+            (customer_key)          (product_key)
+                   │                     │
+                   └──► [fact_order] ◄───┘
+                   ┌──►   (Central)  ◄───┐
+                   │                     │
+             [dim_stores]          [dim_channel]
+             (store_key)           (channel_key)
+                   │                     │
+                   ▼                     ▼
+              [dim_date]      [dim_order_status]
+              (date_key)      (order_status_key)
+```
+
+---
 
 ### 2.1. Fact Table (`fact_order`)
 
-**Primary Key:** `order_id` | **Grain:** One row per transaction
+**Primary Key:** `order_id` | **Grain:** One row per transaction | **Volume:** 2,049,263 rows (post-ETL)
 
 | Column | Type | Nullable | FK Reference | Description |
-| :--- | :--- | :--- | :--- | :--- |
+| :--- | :--- | :---: | :--- | :--- |
 | `order_id` | Int64 | No | — | Unique transaction identifier. |
 | `customer_key` | Int64 | No | `dim_customer.customer_key` | Customer dimension surrogate key. |
 | `product_key` | Int64 | No | `dim_product.product_key` | Product dimension surrogate key. |
-| `store_key` | Int64 | Yes | `dim_stores.store_key` | Store dimension surrogate key. NULL for online transactions. |
+| `store_key` | Int64 | Yes | `dim_stores.store_key` | Store dimension surrogate key. `NULL` for online transactions. |
 | `date_key` | Int64 | No | `dim_date.date_key` | Date dimension key (YYYYMMDD). |
 | `order_status_key` | Int64 | No | `dim_order_status.order_status_key` | Order status dimension surrogate key. |
 | `channel_key` | Int64 | No | `dim_channel.channel_key` | Sales channel dimension surrogate key. |
@@ -101,7 +121,7 @@ Output of Notebook 3. Optimized for BI tool ingestion (Power BI / Tableau).
 **Primary Key:** `customer_key` (surrogate)
 
 | Column | Type | Nullable | Description |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :---: | :--- |
 | `customer_key` | Int64 | No | Sequential surrogate key. |
 | `customer_id` | Int64 | No | Original business identifier. |
 | `name_full` | String | No | Anonymized full name. |
@@ -120,7 +140,7 @@ Output of Notebook 3. Optimized for BI tool ingestion (Power BI / Tableau).
 **Primary Key:** `product_key` (surrogate)
 
 | Column | Type | Nullable | Description |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :---: | :--- |
 | `product_key` | Int64 | No | Sequential surrogate key. |
 | `product_code` | String | No | Unique SKU identifier. |
 | `product_profile` | String | No | Product line: `product_A`, `product_B`, `product_C`. |
@@ -134,7 +154,7 @@ Output of Notebook 3. Optimized for BI tool ingestion (Power BI / Tableau).
 **Primary Key:** `store_key` (surrogate) | **Scope:** Physical stores only; online channel codes excluded.
 
 | Column | Type | Nullable | Description |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :---: | :--- |
 | `store_key` | Int64 | No | Sequential surrogate key. |
 | `store_code` | Int64 | No | Physical store location code. |
 | `store_region` | String | Yes | Province / City (Title Case). |
@@ -144,10 +164,10 @@ Output of Notebook 3. Optimized for BI tool ingestion (Power BI / Tableau).
 
 ### 2.5. Date Dimension (`dim_date`)
 
-**Primary Key:** `date_key` (YYYYMMDD integer)
+**Primary Key:** `date_key` (YYYYMMDD integer) | **Coverage:** 2022–2024
 
 | Column | Type | Nullable | Description |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :---: | :--- |
 | `date_key` | Int64 | No | Date integer key (YYYYMMDD format, e.g., `20241231`). |
 | `fully_date` | DateTime64 | No | Full date timestamp. |
 | `year` | Int32 | No | Year. |
@@ -163,7 +183,7 @@ Output of Notebook 3. Optimized for BI tool ingestion (Power BI / Tableau).
 **Primary Key:** `order_status_key`
 
 | Column | Type | Nullable | Description |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :---: | :--- |
 | `order_status_key` | Int64 | No | Sequential surrogate key. |
 | `status_description` | String | No | Fulfillment status label (e.g., `successfully delivered`). |
 
@@ -174,6 +194,6 @@ Output of Notebook 3. Optimized for BI tool ingestion (Power BI / Tableau).
 **Primary Key:** `channel_key`
 
 | Column | Type | Nullable | Description |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :---: | :--- |
 | `channel_key` | Int64 | No | Sequential surrogate key. |
 | `channel_name` | String | No | Channel name: `website`, `ecommerce`, `stores`, `premium`. |
